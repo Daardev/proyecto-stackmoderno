@@ -107,7 +107,15 @@ export const vehiculosController = {
       if (Object.keys(cambios).length === 0 && !req.file) {
         throw badRequest("Debe enviar al menos un campo", "SIN_CAMBIOS");
       }
-      const vehiculo = await vehiculosService.actualizar(id, cambios, handleImagen(req));
+      const { eliminarImagen, ...datosVehiculo } = cambios as typeof cambios & {
+        eliminarImagen?: boolean;
+      };
+      const vehiculo = await vehiculosService.actualizar(
+        id,
+        datosVehiculo,
+        handleImagen(req),
+        { eliminarImagen: Boolean(eliminarImagen) },
+      );
       return res.status(200).json({ ok: true, mensaje: "Vehículo actualizado", vehiculo });
     } catch (error) {
       return next(error);

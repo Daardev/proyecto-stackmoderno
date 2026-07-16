@@ -396,9 +396,27 @@ const user = userCookie ? JSON.parse(userCookie) : null;
                   <p class="text-xs text-gray-500 mt-1">
                     Formatos permitidos: JPEG, PNG o WebP. Al editar, deja este campo vacío para conservar la imagen actual.
                   </p>
+                  <input type="hidden" id="eliminarImagen-flag" name="eliminarImagen" value="" />
                   <div id="imagen-preview-wrap" class="hidden mt-3">
                     <p class="text-xs text-gray-500 mb-1">Imagen actual:</p>
-                    <img id="imagen-preview" class="h-24 rounded-lg border border-gray-200 object-cover" alt="" />
+                    <div class="flex items-start gap-3">
+                      <img id="imagen-preview" class="h-24 rounded-lg border border-gray-200 object-cover" alt="" />
+                      <div class="flex flex-col gap-2">
+                        <button
+                          type="button"
+                          id="btn-eliminar-imagen-actual"
+                          class="text-xs border border-red-300 text-red-700 hover:bg-red-50 px-3 py-1.5 rounded-lg"
+                        >
+                          Eliminar imagen actual
+                        </button>
+                        <span
+                          id="imagen-eliminada-aviso"
+                          class="hidden text-xs text-red-700 font-medium"
+                        >
+                          La imagen actual se eliminará al guardar
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -474,6 +492,10 @@ const user = userCookie ? JSON.parse(userCookie) : null;
     id: document.getElementById("vehiculo-id") as HTMLInputElement,
     imagenPreviewWrap: document.getElementById("imagen-preview-wrap") as HTMLDivElement,
     imagenPreview: document.getElementById("imagen-preview") as HTMLImageElement,
+    btnEliminarImagenActual: document.getElementById("btn-eliminar-imagen-actual") as HTMLButtonElement,
+    inputEliminarImagen: document.getElementById("eliminarImagen-flag") as HTMLInputElement,
+    imagenEliminadaAviso: document.getElementById("imagen-eliminada-aviso") as HTMLSpanElement,
+    inputImagen: document.getElementById("imagen") as HTMLInputElement,
   };
 
   let vehiculosActuales: Vehiculo[] = [];
@@ -722,6 +744,8 @@ const user = userCookie ? JSON.parse(userCookie) : null;
     (document.getElementById("estado") as HTMLSelectElement).value = "Disponible";
     elementos.imagenPreviewWrap.classList.add("hidden");
     elementos.imagenPreview.src = "";
+    elementos.inputEliminarImagen.value = "";
+    elementos.imagenEliminadaAviso.classList.add("hidden");
   }
 
   // ----------------- Crear / Editar -----------------
@@ -776,8 +800,13 @@ const user = userCookie ? JSON.parse(userCookie) : null;
     if (vehiculo.imagenUrl) {
       elementos.imagenPreview.src = vehiculo.imagenUrl;
       elementos.imagenPreviewWrap.classList.remove("hidden");
+      elementos.inputEliminarImagen.value = "";
+      elementos.imagenEliminadaAviso.classList.add("hidden");
     } else {
       elementos.imagenPreviewWrap.classList.add("hidden");
+      elementos.imagenPreview.src = "";
+      elementos.inputEliminarImagen.value = "";
+      elementos.imagenEliminadaAviso.classList.add("hidden");
     }
 
     abrirModal();
@@ -888,6 +917,19 @@ const user = userCookie ? JSON.parse(userCookie) : null;
     elementos.filtroMarca.addEventListener("change", () => void obtenerVehiculos());
     elementos.filtroEstado.addEventListener("change", () => void obtenerVehiculos());
     elementos.ordenar.addEventListener("change", () => void obtenerVehiculos());
+
+    elementos.btnEliminarImagenActual.addEventListener("click", () => {
+      elementos.inputEliminarImagen.value = "true";
+      elementos.imagenEliminadaAviso.classList.remove("hidden");
+      elementos.imagenPreviewWrap.classList.add("hidden");
+    });
+
+    elementos.inputImagen.addEventListener("change", () => {
+      if (elementos.inputImagen.files && elementos.inputImagen.files.length > 0) {
+        elementos.inputEliminarImagen.value = "";
+        elementos.imagenEliminadaAviso.classList.add("hidden");
+      }
+    });
 
     elementos.tabla.addEventListener("click", (e) => {
       const boton = (e.target as HTMLElement).closest<HTMLButtonElement>(

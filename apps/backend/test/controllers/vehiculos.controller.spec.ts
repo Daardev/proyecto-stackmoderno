@@ -153,7 +153,12 @@ describe("vehiculosController.actualizar (verificación del fix 1.1)", () => {
     );
 
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(serviceMock.actualizar).toHaveBeenCalledWith("v-1", { marca: "X" }, undefined);
+    expect(serviceMock.actualizar).toHaveBeenCalledWith(
+      "v-1",
+      { marca: "X" },
+      undefined,
+      { eliminarImagen: false },
+    );
   });
 
   it("ignora el error 404 cuando se envían cambios vacíos pero hay archivo", async () => {
@@ -171,6 +176,58 @@ describe("vehiculosController.actualizar (verificación del fix 1.1)", () => {
 
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it("extrae eliminarImagen del body y lo pasa al service en opciones", async () => {
+    serviceMock.actualizar.mockResolvedValue({ id: "v-1", imagenUrl: null });
+
+    const res = buildRes();
+    const next = vi.fn();
+    await vehiculosController.actualizar(
+      buildReq({
+        params: { id: "v-1" },
+        body: { eliminarImagen: "true" },
+      }),
+      res,
+      next
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(serviceMock.actualizar).toHaveBeenCalledWith(
+      "v-1",
+      {},
+      undefined,
+      { eliminarImagen: true },
+    );
+  });
+
+  it("eliminarImagen=true sin archivo dispara la limpieza y devuelve 200", async () => {
+    serviceMock.actualizar.mockResolvedValue({
+      id: "v-1",
+      imagenUrl: null,
+      imagenPublicId: null,
+    });
+
+    const res = buildRes();
+    const next = vi.fn();
+    await vehiculosController.actualizar(
+      buildReq({
+        params: { id: "v-1" },
+        body: { eliminarImagen: true },
+      }),
+      res,
+      next
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(serviceMock.actualizar).toHaveBeenCalledWith(
+      "v-1",
+      {},
+      undefined,
+      { eliminarImagen: true },
+    );
   });
 });
 

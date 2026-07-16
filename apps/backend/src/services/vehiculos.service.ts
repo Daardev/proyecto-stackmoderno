@@ -133,7 +133,12 @@ export const vehiculosService = {
     });
   },
 
-  async actualizar(id: string, cambios: VehiculoUpdateInput, fileBuffer?: Buffer) {
+  async actualizar(
+    id: string,
+    cambios: VehiculoUpdateInput,
+    fileBuffer?: Buffer,
+    opciones: { eliminarImagen?: boolean } = {},
+  ) {
     const actual = await prisma.vehiculo.findUnique({ where: { id } });
     if (!actual) throw notFound("Vehículo no encontrado", "VEHICULO_NO_ENCONTRADO");
 
@@ -144,35 +149,49 @@ export const vehiculosService = {
       if (dup) throw conflict("Ya existe un vehículo con esa patente", "PATENTE_DUPLICADA");
     }
 
+    const quiereEliminar = Boolean(opciones.eliminarImagen);
+    const subiraNueva = Boolean(fileBuffer);
+    const publicIdAnterior = actual.imagenPublicId;
+
     let imagen: {
       imagenPublicId: string;
       imagenUrl: string;
       imagenWidth: number;
       imagenHeight: number;
     } | null = null;
-    let publicIdAnterior: string | null = null;
 
-    if (fileBuffer) {
-      const result = await cloudinaryUploader.uploadBuffer(fileBuffer);
+    if (subiraNueva) {
+      const result = await cloudinaryUploader.uploadBuffer(fileBuffer!);
       imagen = {
         imagenPublicId: result.publicId,
         imagenUrl: result.url,
         imagenWidth: result.width,
         imagenHeight: result.height,
       };
-      publicIdAnterior = actual.imagenPublicId;
     }
+
+    const limpiarImagen = quiereEliminar && !subiraNueva;
+
+    const { eliminarImagen: _flag, ...cambiosLimpios } = cambios as Record<string, unknown> & {
+      eliminarImagen?: boolean;
+    };
+    void _flag;
 
     try {
       const vehiculoActualizado = await prisma.vehiculo.update({
         where: { id },
         data: {
-          ...cambios,
+          ...cambiosLimpios,
           ...(imagen ?? {}),
+          ...(limpiarImagen
+            ? { imagenUrl: null, imagenPublicId: null, imagenWidth: null, imagenHeight: null }
+            : {}),
         },
       });
 
-      if (imagen && publicIdAnterior) {
+      if (subiraNueva && publicIdAnterior) {
+        await cloudinaryUploader.delete(publicIdAnterior);
+      } else if (limpiarImagen && publicIdAnterior) {
         await cloudinaryUploader.delete(publicIdAnterior);
       }
 

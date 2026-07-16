@@ -320,6 +320,94 @@ describe("vehiculosService.actualizar", () => {
     expect(prismaMock.vehiculo.update).toHaveBeenCalled();
     expect(cloudinaryMock.delete).toHaveBeenCalledWith("old-pid");
   });
+
+  it("eliminarImagen=true (sin archivo) borra la imagen en BD y Cloudinary", async () => {
+    prismaMock.vehiculo.findUnique.mockResolvedValue({
+      ...baseVehiculo,
+      imagenPublicId: "old-pid",
+      imagenUrl: "https://x/old.jpg",
+    });
+    prismaMock.vehiculo.update.mockResolvedValue({
+      ...baseVehiculo,
+      imagenPublicId: null,
+      imagenUrl: null,
+      imagenWidth: null,
+      imagenHeight: null,
+    });
+
+    await vehiculosService.actualizar(
+      "v-1",
+      { marca: "X", eliminarImagen: true } as never,
+      undefined,
+      { eliminarImagen: true },
+    );
+
+    const callArg = prismaMock.vehiculo.update.mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(callArg.data.imagenPublicId).toBeNull();
+    expect(callArg.data.imagenUrl).toBeNull();
+    expect(callArg.data.imagenWidth).toBeNull();
+    expect(callArg.data.imagenHeight).toBeNull();
+    expect(callArg.data.eliminarImagen).toBeUndefined();
+    expect(cloudinaryMock.delete).toHaveBeenCalledWith("old-pid");
+    expect(cloudinaryMock.uploadBuffer).not.toHaveBeenCalled();
+  });
+
+  it("eliminarImagen=true con archivo nuevo prioriza el nuevo archivo y borra el anterior", async () => {
+    prismaMock.vehiculo.findUnique.mockResolvedValue({
+      ...baseVehiculo,
+      imagenPublicId: "old-pid",
+    });
+    cloudinaryMock.uploadBuffer.mockResolvedValue({
+      publicId: "new-pid",
+      url: "https://x/new.jpg",
+      width: 100,
+      height: 100,
+      bytes: 1,
+      format: "jpg",
+    });
+    prismaMock.vehiculo.update.mockResolvedValue({ ...baseVehiculo });
+
+    await vehiculosService.actualizar(
+      "v-1",
+      { eliminarImagen: true } as never,
+      Buffer.from("img"),
+      { eliminarImagen: true },
+    );
+
+    const callArg = prismaMock.vehiculo.update.mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(callArg.data.imagenPublicId).toBe("new-pid");
+    expect(callArg.data.imagenUrl).toBe("https://x/new.jpg");
+    expect(callArg.data.imagenWidth).toBe(100);
+    expect(cloudinaryMock.delete).toHaveBeenCalledWith("old-pid");
+    expect(cloudinaryMock.uploadBuffer).toHaveBeenCalledOnce();
+  });
+
+  it("eliminarImagen=true sin imagen previa solo limpia los campos sin llamar a Cloudinary", async () => {
+    prismaMock.vehiculo.findUnique.mockResolvedValue({
+      ...baseVehiculo,
+      imagenPublicId: null,
+      imagenUrl: null,
+    });
+    prismaMock.vehiculo.update.mockResolvedValue({ ...baseVehiculo });
+
+    await vehiculosService.actualizar(
+      "v-1",
+      { marca: "X", eliminarImagen: true } as never,
+      undefined,
+      { eliminarImagen: true },
+    );
+
+    expect(cloudinaryMock.delete).not.toHaveBeenCalled();
+    expect(cloudinaryMock.uploadBuffer).not.toHaveBeenCalled();
+    const callArg = prismaMock.vehiculo.update.mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(callArg.data.imagenPublicId).toBeNull();
+  });
 });
 
 describe("vehiculosService.eliminar", () => {

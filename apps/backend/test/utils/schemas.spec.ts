@@ -100,6 +100,25 @@ describe("vehiculoUpdateSchema", () => {
     expect(() => vehiculoUpdateSchema.parse({})).not.toThrow();
     expect(() => vehiculoUpdateSchema.parse({ marca: "Mazda" })).not.toThrow();
   });
+
+  it("coerce eliminarImagen a boolean desde múltiples formas truthy", () => {
+    expect(vehiculoUpdateSchema.parse({ eliminarImagen: true }).eliminarImagen).toBe(true);
+    expect(vehiculoUpdateSchema.parse({ eliminarImagen: "true" }).eliminarImagen).toBe(true);
+    expect(vehiculoUpdateSchema.parse({ eliminarImagen: "on" }).eliminarImagen).toBe(true);
+    expect(vehiculoUpdateSchema.parse({ eliminarImagen: "1" }).eliminarImagen).toBe(true);
+    expect(vehiculoUpdateSchema.parse({ eliminarImagen: 1 }).eliminarImagen).toBe(true);
+  });
+
+  it("eliminarImagen omitido queda undefined (no fuerza boolean)", () => {
+    const parsed = vehiculoUpdateSchema.parse({ marca: "X" });
+    expect(parsed.eliminarImagen).toBeUndefined();
+  });
+
+  it("rechaza valores falsy como 'false', '0', ''", () => {
+    expect(vehiculoUpdateSchema.parse({ eliminarImagen: "false" }).eliminarImagen).toBeUndefined();
+    expect(vehiculoUpdateSchema.parse({ eliminarImagen: "0" }).eliminarImagen).toBeUndefined();
+    expect(vehiculoUpdateSchema.parse({ eliminarImagen: "" }).eliminarImagen).toBeUndefined();
+  });
 });
 
 describe("estadoUpdateSchema", () => {

@@ -92,7 +92,15 @@ export const vehiculoCreateSchema = z.object({
   estado: estadoEnum.default("Disponible"),
 });
 
-export const vehiculoUpdateSchema = vehiculoCreateSchema.partial();
+export const vehiculoUpdateSchema = vehiculoCreateSchema.partial().extend({
+  eliminarImagen: z.preprocess(
+    (v) =>
+      v === true || v === "true" || v === "on" || v === "1" || v === 1
+        ? true
+        : undefined,
+    z.boolean().optional(),
+  ),
+});
 
 export const estadoUpdateSchema = z.object({
   estado: estadoEnum,
