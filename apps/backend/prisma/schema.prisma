@@ -1,0 +1,101 @@
+// =====================================================
+// 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+// =====================================================
+// Origen legacy: data/vehiculos.json (estructura del documento)
+//              + utils/validacionesVehiculo.js (enums y reglas).
+//
+// Cambios clave:
+//   - Modelo relacional con Prisma. Cada vehículo es una fila con
+//     PK (UUID), FK opcional y enums para estado/transmision/combustible.
+//   - Enums declarados en el schema (Postgres los enforces), así
+//     un valor inválido no entra a la BD.
+//   - Índices en `marca`, `estado`, `precio`, `anio` para acelerar
+//     los filtros del admin.
+//   - Modelo `Usuario` agregado (no existía) — para autenticación.
+//   - Campos de imagen separados (`imagenPublicId`, `imagenUrl`):
+//     en legacy había una sola propiedad `imagen` con ruta local.
+//     Ahora guardamos el `public_id` de Cloudinary para poder
+//     borrar la imagen remota cuando se elimina el vehículo.
+// =====================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------
+// ENUMS
+// -----------------------------------------------------
+enum EstadoVehiculo {
+  Disponible
+  Reservado
+  Vendido
+}
+
+enum Transmision {
+  Manual
+  Automatica
+}
+
+enum Combustible {
+  Bencina
+  Diesel
+  Hibrido
+  Electrico
+}
+
+enum RolUsuario {
+  Admin
+  Editor
+}
+
+// -----------------------------------------------------
+// USUARIOS (para autenticación del dashboard)
+// -----------------------------------------------------
+model Usuario {
+  id            String   @id @default(uuid())
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  nombre        String
+  rol           RolUsuario @default(Admin)
+  activo        Boolean  @default(true)
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("usuarios")
+}
+
+// -----------------------------------------------------
+// VEHÍCULOS
+// -----------------------------------------------------
+model Vehiculo {
+  id            String         @id @default(uuid())
+  patente       String         @unique
+  marca         String
+  modelo        String
+  anio          Int
+  precio        Int
+  kilometraje   Int
+  transmision   Transmision
+  combustible   Combustible
+  estado        EstadoVehiculo @default(Disponible)
+
+  // Imagen almacenada en Cloudinary
+  imagenPublicId String?        @map("imagen_public_id")
+  imagenUrl      String?        @map("imagen_url")
+  imagenWidth    Int?           @map("imagen_width")
+  imagenHeight   Int?           @map("imagen_height")
+
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  @@index([marca])
+  @@index([estado])
+  @@index([precio])
+  @@index([anio])
+  @@map("vehiculos")
+}

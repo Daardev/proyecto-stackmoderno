@@ -1,0 +1,65 @@
+---
+/**
+ * ============================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * ============================================================
+ * Origen legacy: views/partials/navbar.hbs
+ *
+ * Cambios clave:
+ *   - La lógica de "active" ya no usa helpers HBS (`{{#if adminActivo}}`)
+ *     sino props de Astro: `<Navbar active="admin" />`.
+ *   - Estilos: dark navbar del legacy se recrea con clases Tailwind.
+ *     El escudo "66" del legacy (`brand-shield`) se conserva aunque
+ *     simplificado.
+ *   - El botón hamburguesa del legacy (`navbar-toggler`) se omite:
+ *     la versión actual está pensada para integrarse con un layout
+ *     responsive de Tailwind; si se necesita, se añade en el futuro
+ *     con `data-*` y un script ligero.
+ *
+ * Conceptos legacy conservados:
+ *   - Tres enlaces exactos: Inicio (`/`), Catálogo (`/catalogo`),
+ *     Administración (`/admin`).
+ *   - La marca "Automotora Ruta 66" sigue en la esquina izquierda.
+ * ============================================================
+ */
+
+interface Props {
+  active?: "inicio" | "catalogo" | "admin";
+}
+const { active } = Astro.props;
+---
+
+<header class="bg-ruta-66-900 text-white shadow-md sticky top-0 z-50">
+  <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+    <a href="/" class="flex items-center gap-3 group">
+      <span class="text-2xl font-bold tracking-tight">Ruta <span class="text-ruta-66-500">66</span></span>
+      <span class="hidden sm:inline text-sm text-ruta-66-100">Automotora</span>
+    </a>
+    <nav class="flex items-center gap-1 sm:gap-2">
+      <a
+        href="/"
+        class={`px-3 py-2 rounded-md text-sm font-medium transition ${
+          active === "inicio" ? "bg-ruta-66-700" : "hover:bg-ruta-66-700/50"
+        }`}
+      >
+        Inicio
+      </a>
+      <a
+        href="/catalogo"
+        class={`px-3 py-2 rounded-md text-sm font-medium transition ${
+          active === "catalogo" ? "bg-ruta-66-700" : "hover:bg-ruta-66-700/50"
+        }`}
+      >
+        Catálogo
+      </a>
+      <a
+        href="/admin"
+        class={`px-3 py-2 rounded-md text-sm font-medium transition ${
+          active === "admin" ? "bg-ruta-66-700" : "hover:bg-ruta-66-700/50"
+        }`}
+      >
+        Admin
+      </a>
+    </nav>
+  </div>
+</header>

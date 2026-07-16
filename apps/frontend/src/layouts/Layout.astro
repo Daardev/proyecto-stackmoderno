@@ -1,0 +1,61 @@
+---
+/**
+ * ============================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * ============================================================
+ * Origen legacy: views/partials/head.hbs + views/partials/navbar.hbs
+ *              + views/partials/footer.hbs
+ *              (los tres partials estaban separados en el HBS y se
+ *              componían manualmente en cada vista).
+ *
+ * Cambios clave:
+ *   - Un único layout `<Layout>` que envuelve Navbar + Footer + slot,
+ *     reemplazando la duplicación de partials en cada vista.
+ *   - El `<head>` (título, meta description) sale del partial legacy
+ *     `head.hbs` y se genera por vista con el prop `title`.
+ *   - El CDN de Bootstrap se omite: aquí usamos Tailwind por lo que
+ *     no necesitamos cargarlo en cada página.
+ *   - El skip-link a `#contenido-principal` del legacy se mantiene
+ *     como buena práctica de accesibilidad.
+ *
+ * Conceptos legacy conservados:
+ *   - Navbar idéntica con marca "Automotora Ruta 66".
+ *   - Footer con año dinámico (en legacy se calculaba con handlebars
+ *     `{{anioActual}}`; aquí se calcula en JSX).
+ * ============================================================
+ */
+
+import "../styles/global.css";
+import Navbar from "../components/Navbar.astro";
+import Footer from "../components/Footer.astro";
+
+interface Props {
+  title: string;
+  description?: string;
+  active?: "inicio" | "catalogo" | "admin";
+}
+
+const {
+  title,
+  description = "Automotora Ruta 66 — Vehículos usados seleccionados en Chile",
+  active,
+} = Astro.props;
+---
+
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title} | Automotora Ruta 66</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body class="min-h-screen flex flex-col bg-gray-50 text-gray-900">
+    <Navbar active={active} />
+    <main class="flex-1">
+      <slot />
+    </main>
+    <Footer />
+  </body>
+</html>

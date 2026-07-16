@@ -1,0 +1,38 @@
+{
+  "_comment": "Comentario pedagógico: este package.json es la raíz del monorepo (npm workspaces). Reemplaza al package.json único del legacy, que vivía en la raíz y combinaba dependencias de backend + frontend con scripts manuales (npm start, --seed, --reset).",
+  "name": "automotora-ruta66",
+  "version": "2.0.0",
+  "description": "Aplicación web para administrar el inventario de una automotora (versión refactorizada con TypeScript, Astro y Neon). Monorepo npm workspaces.",
+  "private": true,
+  "workspaces": [
+    "apps/backend",
+    "apps/frontend"
+  ],
+  "scripts": {
+    "_comment_scripts": "Los scripts legacy eran 'start' y 'dev' (un solo proyecto). Ahora cada workspace tiene los suyos; los de la raíz orquestan ambos con --workspaces --if-present.",
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:backend": "npm run dev --workspace=@automotora/backend",
+    "dev:frontend": "npm run dev --workspace=@automotora/frontend",
+    "build": "npm run build --workspaces --if-present",
+    "start": "npm run start --workspace=@automotora/backend",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspace=@automotora/backend",
+    "prisma:generate": "npm run prisma:generate --workspace=@automotora/backend",
+    "prisma:migrate": "npm run prisma:migrate --workspace=@automotora/backend",
+    "db:seed": "npm run db:seed --workspace=@automotora/backend"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "automotora",
+    "typescript",
+    "astro",
+    "express",
+    "neon",
+    "cloudinary"
+  ],
+  "author": "",
+  "license": "ISC"
+}

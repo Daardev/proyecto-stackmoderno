@@ -1,0 +1,73 @@
+---
+/**
+ * ============================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * ============================================================
+ * Origen legacy: views/partials/vehiculoCard.hbs
+ *              (partial que se usaba dentro de catalogo.hbs para
+ *              mostrar la grilla de vehículos).
+ *
+ * Cambios clave:
+ *   - Las clases CSS custom del legacy (`.vehicle-card`,
+ *     `.vehicle-image-wrapper`, etc.) se reemplazan por clases
+ *     Tailwind equivalentes — más rápido de escribir, mismo aspecto.
+ *   - El badge de estado (`Disponible` / `Reservado` / `Vendido`)
+ *     se mantiene con los mismos colores (verde / amarillo / gris).
+ *   - La imagen ahora apunta a `imagenUrl` (Cloudinary CDN). El
+ *     legacy mostraba `/uploads/...` o el placeholder local.
+ *
+ * Conceptos legacy conservados:
+ *   - Aspect ratio 16:10 para la miniatura.
+ *   - Precio en color brand y formateado CLP (`formatPrecio`).
+ *   - Toda la card es un enlace al detalle.
+ * ============================================================
+ */
+
+import type { Vehiculo } from "../lib/api";
+import { formatPrecio, formatKilometraje } from "../lib/vehiculos";
+
+interface Props {
+  vehiculo: Vehiculo;
+}
+const { vehiculo } = Astro.props;
+
+const placeholder =
+  "https://res.cloudinary.com/demo/image/upload/w_640,h_480,c_fill,q_auto,f_auto/vehicle-placeholder.png";
+const imgSrc = vehiculo.imagenUrl ?? placeholder;
+---
+
+<a
+  href={`/vehiculos/${vehiculo.id}`}
+  class="group block bg-white rounded-lg shadow-md overflow-hidden hover:shadow-xl transition"
+>
+  <div class="aspect-video bg-gray-200 overflow-hidden relative">
+    <img
+      src={imgSrc}
+      alt={`${vehiculo.marca} ${vehiculo.modelo}`}
+      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+      loading="lazy"
+    />
+    <span
+      class={`absolute top-2 right-2 px-2 py-1 text-xs font-semibold rounded ${
+        vehiculo.estado === "Disponible"
+          ? "bg-green-500 text-white"
+          : vehiculo.estado === "Reservado"
+          ? "bg-yellow-500 text-white"
+          : "bg-gray-700 text-white"
+      }`}
+    >
+      {vehiculo.estado}
+    </span>
+  </div>
+  <div class="p-4">
+    <h3 class="font-bold text-lg text-ruta-66-900">
+      {vehiculo.marca} {vehiculo.modelo}
+    </h3>
+    <p class="text-sm text-gray-500 mb-2">
+      {vehiculo.anio} · {formatKilometraje(vehiculo.kilometraje)} · {vehiculo.combustible}
+    </p>
+    <p class="text-2xl font-bold text-ruta-66-500">
+      {formatPrecio(vehiculo.precio)}
+    </p>
+  </div>
+</a>

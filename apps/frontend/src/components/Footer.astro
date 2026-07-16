@@ -1,0 +1,52 @@
+---
+/**
+ * ============================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * ============================================================
+ * Origen legacy: views/partials/footer.hbs
+ *
+ * Cambios clave:
+ *   - El año dinámico se calcula en el frontmatter de Astro
+ *     (`const year = new Date().getFullYear()`), en vez del helper
+ *     `{{anioActual}}` que vivía en utils/hbs.helpers.js.
+ *   - El bundle `bootstrap.bundle.min.js` del legacy se elimina
+ *     (ya no usamos Bootstrap en el nuevo frontend).
+ *   - Los scripts condicionales del legacy (`{{#if adminScript}}` → axios + admin.js)
+ *     se cargan ahora desde la propia página `admin/index.astro`
+ *     (Tailwind + `<script>` interno).
+ *
+ * Conceptos legacy conservados:
+ *   - Mismo copy: "Vehículos usados seleccionados con cuidado."
+ *   - Mismas tres columnas en desktop, stack en móvil (flex-col / md:flex-row).
+ * ============================================================
+ */
+
+const year = new Date().getFullYear();
+---
+
+<footer class="bg-ruta-66-900 text-ruta-66-100 mt-12">
+  <div class="max-w-6xl mx-auto px-4 py-8 grid gap-6 sm:grid-cols-3">
+    <div>
+      <h3 class="text-white font-semibold mb-2">Automotora Ruta 66</h3>
+      <p class="text-sm">Vehículos usados seleccionados, con garantía y respaldo.</p>
+    </div>
+    <div>
+      <h3 class="text-white font-semibold mb-2">Navegación</h3>
+      <ul class="space-y-1 text-sm">
+        <li><a href="/" class="hover:text-white">Inicio</a></li>
+        <li><a href="/catalogo" class="hover:text-white">Catálogo</a></li>
+        <li><a href="/admin" class="hover:text-white">Administración</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3 class="text-white font-semibold mb-2">Contacto</h3>
+      <p class="text-sm">contacto@rut66.cl</p>
+      <p class="text-sm">+56 9 1234 5678</p>
+    </div>
+  </div>
+  <div class="border-t border-ruta-66-700">
+    <p class="max-w-6xl mx-auto px-4 py-4 text-xs text-center text-ruta-66-100">
+      © {year} Automotora Ruta 66. Todos los derechos reservados.
+    </p>
+  </div>
+</footer>

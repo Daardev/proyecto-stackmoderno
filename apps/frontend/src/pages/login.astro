@@ -1,0 +1,122 @@
+---
+/**
+ * ============================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * ============================================================
+ * Origen legacy: ❌ no existía.
+ *
+ * Razón: en legacy el dashboard se accedía directamente (sin auth).
+ * Esta página se introdujo junto con la nueva capa de autenticación.
+ *
+ * Flujo:
+ *   1. Form HTML `method="POST"`.
+ *   2. Al hacer submit, hacemos fetch al backend `POST /api/auth/login`.
+ *   3. Si OK, tomamos el `token` y lo guardamos en una cookie
+ *      httpOnly + sameSite=lax (el navegador la enviará automática
+ *      al backend en cada petición).
+ *   4. Redirigimos a `/admin`.
+ *
+ * La cookie httpOnly es SEGURA porque el JS del navegador NO puede
+ * leerla. La única manera de usarla es que el navegador la envíe
+ * automáticamente en cada request (lo aprovechamos con `credentials:
+ * "include"` en el fetch del admin).
+ * ============================================================
+ */
+
+import Layout from "../layouts/Layout.astro";
+
+const API_URL = import.meta.env.PUBLIC_API_URL ?? "http://localhost:4000";
+
+let error: string | null = null;
+let email = "";
+
+if (Astro.request.method === "POST") {
+  try {
+    const form = await Astro.request.formData();
+    email = String(form.get("email") ?? "");
+    const password = String(form.get("password") ?? "");
+
+    const res = await fetch(`${API_URL}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      error = body?.error?.message ?? "Credenciales inválidas";
+    } else {
+      const body = await res.json();
+      Astro.cookies.set("token", body.token, {
+        path: "/",
+        httpOnly: true,
+        secure: import.meta.env.PROD,
+        sameSite: "lax",
+        maxAge: 60 * 60 * 24 * 7,
+      });
+      Astro.cookies.set("user", JSON.stringify(body.usuario), {
+        path: "/",
+        maxAge: 60 * 60 * 24 * 7,
+      });
+      return Astro.redirect("/admin");
+    }
+  } catch (e) {
+    error = e instanceof Error ? e.message : "Error de autenticación";
+  }
+}
+
+const token = Astro.cookies.get("token")?.value;
+if (token) {
+  return Astro.redirect("/admin");
+}
+---
+
+<Layout title="Iniciar sesión" active="admin">
+  <div class="max-w-md mx-auto px-4 py-16">
+    <div class="bg-white shadow-lg rounded-lg p-8">
+      <h1 class="text-2xl font-bold text-ruta-66-900 mb-2">Acceso administrador</h1>
+      <p class="text-sm text-gray-500 mb-6">Ingresa tus credenciales para acceder al panel.</p>
+
+      {error && (
+        <div class="bg-red-50 border border-red-200 text-red-700 text-sm p-3 rounded mb-4">
+          {error}
+        </div>
+      )}
+
+      <form method="POST" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="email">
+            Email
+          </label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            required
+            value={email}
+            class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+          />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1" for="password">
+            Contraseña
+          </label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            required
+            minlength="6"
+            class="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+          />
+        </div>
+        <button
+          type="submit"
+          class="w-full bg-ruta-66-500 hover:bg-ruta-66-600 text-white font-semibold py-2 rounded transition"
+        >
+          Entrar
+        </button>
+      </form>
+    </div>
+  </div>
+</Layout>

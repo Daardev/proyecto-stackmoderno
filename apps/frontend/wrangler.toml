@@ -1,0 +1,30 @@
+# =====================================================
+# 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+# =====================================================
+# Origen legacy: ❌ no existía (legacy no tenía configuración de
+#              Cloudflare ni de ningún proveedor de deploy).
+#
+# Cambios clave:
+#   - Define el target alternativo de deploy: cuando
+#     `DEPLOY_TARGET=cloudflare`, Astro usa `@astrojs/cloudflare`
+#     en modo `directory` y emite funciones para Cloudflare Pages.
+#   - `pages_build_output_dir = "./dist"` apunta al output que
+#     Astro genera; Cloudflare Pages lo recoge automáticamente.
+#   - La `PUBLIC_API_URL` por defecto apunta al backend en Vercel
+#     (la app legacy asumía un único proceso Node, sin distinciones
+#     frontend/backend).
+#
+# Conceptos legacy conservados:
+#   - La API base sigue siendo la misma (`/api/vehiculos`, etc.);
+#     solo cambia el host donde vive cada mitad del stack.
+# =====================================================
+
+name = "automotora-ruta66-frontend"
+compatibility_date = "2024-09-23"
+pages_build_output_dir = "./dist"
+
+# Astro con adapter @astrojs/cloudflare genera /functions/[[path]].js
+# Cloudflare Pages lo detecta automáticamente si pages_build_output_dir = "./dist".
+
+[vars]
+PUBLIC_API_URL = "https://ruta66-api.vercel.app"

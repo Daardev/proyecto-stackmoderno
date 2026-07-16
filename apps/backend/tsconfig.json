@@ -1,0 +1,42 @@
+{
+  // ============================================================
+  // 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+  // ============================================================
+  // Origen legacy: ❌ no existía (legacy era JavaScript puro sin tsconfig;
+  //              los módulos usaban `require`/`module.exports` implícitos).
+  //
+  // Cambios clave:
+  //   - TS estricto: `strict` activa `noImplicitAny`, `strictNullChecks`,
+  //     `strictFunctionTypes`, etc. El legacy era JS sin tipos, así que
+  //     errores de tipo se descubrían en runtime.
+  //   - ESM nativo: `module: "ESNext"` + `moduleResolution: "Bundler"`
+  //     permiten `import/export` como en el resto del monorepo.
+  //   - `types: ["node", "vitest/globals"]` carga las definiciones de
+  //     Node y los globales de Vitest (describe/it/expect) en cada spec.
+  //
+  // Conceptos legacy conservados:
+  //   - Las carpetas `src/`, `prisma/` y `test/` siguen siendo la fuente
+  //     de verdad del backend (mismas rutas que el legacy, ahora tipadas).
+  //   - El `outDir` sigue siendo `dist/` (antes no había build step).
+  // ============================================================
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022"],
+    "outDir": "./dist",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": false,
+    "sourceMap": true,
+    "removeComments": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "types": ["node", "vitest/globals"]
+  },
+  "include": ["src/**/*", "prisma/**/*", "test/**/*", "vitest.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

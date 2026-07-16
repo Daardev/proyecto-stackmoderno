@@ -1,0 +1,22 @@
+---
+/**
+ * ============================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * ============================================================
+ * Origen legacy: ❌ no existía (legacy no tenía logout ni auth).
+ *
+ * Esta vista se invoca con un `POST /admin/logout` desde el botón
+ * "Salir" del panel admin. Solo borra las cookies `token` y `user`
+ * y redirige al home.
+ *
+ * Concepto legacy conservado: el botón "Salir" en la parte superior
+ * derecha del panel admin (mismo lugar que tenía el botón de salir en
+ * la versión anterior).
+ * ============================================================
+ */
+
+// Logout: limpia cookies y redirige al home.
+Astro.cookies.delete("token", { path: "/" });
+Astro.cookies.delete("user", { path: "/" });
+return Astro.redirect("/");
+---

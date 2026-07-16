@@ -1,0 +1,62 @@
+---
+/**
+ * ============================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * ============================================================
+ * Origen legacy: views/catalogo.hbs
+ *              (renderizado por `controllers/web.controller.js:
+ *              mostrarCatalogo()` que cargaba `vehiculos.json`).
+ *
+ * Cambios clave:
+ *   - Renderizado servidor legacy (HBS) → ahora SSR con Astro +
+ *     `vehiculosApi.listar({ estado: "Disponible" })`.
+ *   - La clase `catalog-section` y `catalog-count` del CSS legacy
+ *     se reemplaza por `bg-gray-100` + `text-gray-500` (más simple).
+ *
+ * Conceptos legacy conservados:
+ *   - Solo muestra vehículos con `estado = "Disponible"`.
+ *   - La grilla responsive 1/2/3 columnas según `sm:grid-cols-*`.
+ *   - Cada card es un `VehiculoCard.astro` (mismo componente que el
+ *     home y el legacy).
+ * ============================================================
+ */
+
+import Layout from "../layouts/Layout.astro";
+import VehiculoCard from "../components/VehiculoCard.astro";
+import { vehiculosApi } from "../lib/vehiculos";
+
+let vehiculos: Awaited<ReturnType<typeof vehiculosApi.listar>>["vehiculos"] = [];
+let error: string | null = null;
+
+try {
+  const data = await vehiculosApi.listar({ estado: "Disponible" });
+  vehiculos = data.vehiculos;
+} catch (e) {
+  error = e instanceof Error ? e.message : "Error desconocido";
+}
+---
+
+<Layout title="Catálogo" active="catalogo">
+  <div class="max-w-6xl mx-auto px-4 py-10">
+    <div class="flex items-end justify-between mb-6">
+      <div>
+        <h1 class="text-3xl font-bold text-ruta-66-900">Catálogo</h1>
+        <p class="text-gray-600">
+          {vehiculos.length} vehículos disponibles
+        </p>
+      </div>
+    </div>
+
+    {error ? (
+      <div class="bg-red-50 border border-red-200 text-red-700 p-4 rounded">
+        No se pudo cargar el catálogo: {error}
+      </div>
+    ) : vehiculos.length === 0 ? (
+      <p class="text-gray-500">No hay vehículos disponibles por ahora.</p>
+    ) : (
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {vehiculos.map((v) => <VehiculoCard vehiculo={v} />)}
+      </div>
+    )}
+  </div>
+</Layout>

@@ -1,0 +1,40 @@
+{
+  // ============================================================
+  // 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+  // ============================================================
+  // Origen legacy: ❌ no existía (legacy no compilaba TS ni tenía alias;
+  //              las rutas HBS eran relativas tipo `views/partials/...`).
+  //
+  // Cambios clave:
+  //   - Extiende `astro/tsconfigs/strict` (TS estricto heredado de Astro).
+  //   - Alias `@/*` → `./src/*` definido como `paths` SIN `baseUrl`:
+  //     a partir de TS 5.0 + `moduleResolution: "bundler"`, `baseUrl`
+  //     es opcional y se prefiere prefijar `./` directamente en cada
+  //     entrada de `paths` (más portable entre herramientas).
+  //   - `verbatimModuleSyntax: false` permite mezclar default + named
+  //     imports sin forzar `import type` (Astro lo requiere para algunos
+  //     componentes `.astro`).
+  //   - `include` añade `astro.config.mjs` para que el typecheck valide
+  //     también la configuración del adapter (node/vercel/cloudflare).
+  //
+  // Nota de uso:
+  //   - Este alias `@/*` está **declarado pero no usado** en el código
+  //     actual: todos los imports siguen siendo relativos (`../../...`).
+  //     Se conserva como ejemplo formativo del contraste v1 → v2 y
+  //     queda listo para que un estudiante lo adopte si lo necesita.
+  //     Activarlo en un archivo: `import { x } from "@/lib/api"`.
+  //
+  // Conceptos legacy conservados:
+  //   - `src/**` sigue siendo la raíz del frontend (equivale al
+  //     directorio que contenía `views/`, `partials/` y `public/`).
+  // ============================================================
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "verbatimModuleSyntax": false
+  },
+  "include": ["src/**/*", "astro.config.mjs"],
+  "exclude": ["dist", "node_modules"]
+}

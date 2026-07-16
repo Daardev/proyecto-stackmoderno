@@ -1,0 +1,28 @@
+{
+  "_comment": "🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON). Origen legacy: ❌ no existía (legacy no tenía deploy configurado: se servía con `npm start` y se asumía un solo proceso Node). Cambios clave: routing dual — /api/* se enruta al backend (apps/backend/src/server.ts como Vercel Function con 30s y 512MB) y el resto cae al dist/ del frontend Astro. Build único que compila ambos workspaces en orden. Conceptos legacy conservados: la separación de responsabilidades (controllers de API + vistas) sobrevive en el split de rutas.",
+  "version": 2,
+  "buildCommand": "npm run build --workspace=@automotora/backend && npm run build:vercel --workspace=@automotora/frontend",
+  "framework": null,
+  "functions": {
+    "apps/backend/src/server.ts": {
+      "maxDuration": 30,
+      "memory": 512
+    }
+  },
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "apps/backend/src/server.ts"
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "apps/frontend/dist/$1"
+    }
+  ],
+  "env": {
+    "NODE_ENV": "production"
+  }
+}

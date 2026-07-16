@@ -1,0 +1,35 @@
+/* =====================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * =====================================================
+ * Origen legacy: public/css/styles.css
+ *
+ * Cambios clave:
+ *   - En el legacy, este archivo (~420 líneas) definía la paleta
+ *     `--ruta-red`, las clases `.admin-panel`, `.admin-table`,
+ *     `.vehicle-card`, `.hero-ruta`, etc.
+ *   - En el nuevo, ~99% de esos estilos se reescriben con clases
+ *     utilitarias de Tailwind (paleta `ruta-66-*` en tailwind.config.mjs).
+ *   - Este archivo sólo conserva: los `@tailwind` directives, las
+ *     custom properties del `:root`, la fuente base y un reset suave.
+ *
+ * Si necesitas un estilo que aquí no está, agrega una clase Tailwind
+ * directamente en el componente. Las únicas razones válidas para
+ * tocar este archivo son:
+ *   1) Cambiar la fuente global (`font-family` en `body`).
+ *   2) Definir CSS personalizado que Tailwind no puede expresar
+ *      (ej. keyframes, pseudo-elementos especiales).
+ * ===================================================== */
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

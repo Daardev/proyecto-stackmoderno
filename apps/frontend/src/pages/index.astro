@@ -1,0 +1,103 @@
+---
+/**
+ * ============================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * ============================================================
+ * Origen legacy: views/home.hbs
+ *              (Hero, estadísticas, vehículos destacados).
+ *
+ * Cambios clave:
+ *   - Bootstrap 5 CDN → Tailwind (paleta `ruta-66-*` definida en
+ *     `tailwind.config.mjs`).
+ *   - El servidor legacy renderizaba `controllers/web.controller.js:
+ *     mostrarHome()` y leía el archivo `vehiculos.json` con
+ *     `vehiculosService.buscarConFiltros({ estado: "Disponible" })`.
+ *     Aquí se hace lo mismo pero con fetch a la nueva API.
+ *
+ * Conceptos legacy conservados:
+ *   - Sección Hero con título, subtítulo y 2 CTAs (catálogo + destacados).
+ *   - Tres bloques de stats (+10 años, +500 autos, 98% satisfacción).
+ *   - Listado de "Destacados": los primeros 3 vehículos disponibles
+ *     ordenados por precio ascendente (mismo criterio que legacy).
+ * ============================================================
+ */
+
+import Layout from "../layouts/Layout.astro";
+import VehiculoCard from "../components/VehiculoCard.astro";
+import { vehiculosApi } from "../lib/vehiculos";
+
+let disponibles: Awaited<ReturnType<typeof vehiculosApi.listar>>["vehiculos"] = [];
+try {
+  const data = await vehiculosApi.listar({
+    estado: "Disponible",
+    ordenar: "precio-asc",
+  });
+  disponibles = data.vehiculos.slice(0, 3);
+} catch {
+  disponibles = [];
+}
+---
+
+<Layout title="Inicio" active="inicio">
+  <!-- Hero -->
+  <section class="bg-gradient-to-br from-ruta-66-900 via-ruta-66-700 to-ruta-66-500 text-white">
+    <div class="max-w-6xl mx-auto px-4 py-20 sm:py-28 text-center">
+      <h1 class="text-4xl sm:text-6xl font-bold mb-4">
+        Tu próximo auto, en <span class="text-yellow-300">Ruta 66</span>
+      </h1>
+      <p class="text-lg sm:text-xl text-ruta-66-100 mb-8 max-w-2xl mx-auto">
+        Vehículos usados seleccionados, con garantía, historial y financiamiento a tu medida.
+      </p>
+      <div class="flex items-center justify-center gap-4 flex-wrap">
+        <a
+          href="/catalogo"
+          class="bg-white text-ruta-66-900 font-semibold px-6 py-3 rounded-lg hover:bg-yellow-300 transition"
+        >
+          Ver catálogo
+        </a>
+        <a
+          href="#destacados"
+          class="border-2 border-white text-white font-semibold px-6 py-3 rounded-lg hover:bg-white/10 transition"
+        >
+          Destacados
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <section class="max-w-6xl mx-auto px-4 py-12 grid grid-cols-1 sm:grid-cols-3 gap-6">
+    <div class="bg-white p-6 rounded-lg shadow text-center">
+      <p class="text-4xl font-bold text-ruta-66-500">+10</p>
+      <p class="text-gray-600">Años de experiencia</p>
+    </div>
+    <div class="bg-white p-6 rounded-lg shadow text-center">
+      <p class="text-4xl font-bold text-ruta-66-500">+500</p>
+      <p class="text-gray-600">Vehículos vendidos</p>
+    </div>
+    <div class="bg-white p-6 rounded-lg shadow text-center">
+      <p class="text-4xl font-bold text-ruta-66-500">98%</p>
+      <p class="text-gray-600">Clientes satisfechos</p>
+    </div>
+  </section>
+
+  <!-- Destacados -->
+  <section id="destacados" class="max-w-6xl mx-auto px-4 py-8">
+    <div class="flex items-end justify-between mb-6">
+      <h2 class="text-3xl font-bold text-ruta-66-900">Destacados</h2>
+      <a
+        href="/catalogo"
+        class="text-ruta-66-500 hover:text-ruta-66-700 font-medium"
+      >
+        Ver todo →
+      </a>
+    </div>
+    {disponibles.length === 0 ? (
+      <p class="text-gray-500">Aún no hay vehículos destacados disponibles.</p>
+    ) : (
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        {disponibles.map((v) => <VehiculoCard vehiculo={v} />)}
+      </div>
+    )}
+  </section>
+</Layout>

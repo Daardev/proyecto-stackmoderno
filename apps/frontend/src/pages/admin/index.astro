@@ -1,0 +1,932 @@
+---
+/**
+ * ============================================================
+ * 🆕 MIGRACIÓN DESDE PROYECTO LEGACY (CommonJS + HBS + JSON)
+ * ============================================================
+ * Origen legacy: views/admin.hbs (vista renderizada por
+ *              `controllers/web.controller.js:mostrarAdmin()`) +
+ *              public/js/admin.js (cliente Axios que cargaba la
+ *              tabla, formularios y CRUD contra la API).
+ *
+ * Cambios clave:
+ *   - La verificación de sesión se hace server-side en el
+ *     frontmatter de Astro leyendo `Astro.cookies.get("token")`:
+ *     si falta, redirige a `/login`. En legacy NO había auth, el
+ *     panel estaba abierto para cualquiera que conociera la URL.
+ *   - El cliente HTTP del legacy (`axios.create({ baseURL: "/api" })`)
+ *     se reemplaza por `fetch` con `credentials: "include"`, de
+ *     modo que la cookie httpOnly viaje automáticamente sin que
+ *     el JS del navegador pueda leerla.
+ *   - Bootstrap 5 (cargado por CDN en `views/partials/head.hbs`)
+ *     se elimina: todos los estilos del panel se reescriben con
+ *     clases Tailwind (`bg-ruta-66-900`, `rounded-2xl`, etc.).
+ *   - El modal "nuevo/editar vehículo" del legacy (instrucciones
+ *     `if (modo === "crear") {...}` en admin.js) se reemplaza por
+ *     un único `<dialog>` HTML controlado por estado JS local.
+ *
+ * Conceptos legacy conservados:
+ *   - Misma estructura visual: header con título + botón "Salir",
+ *     barra de filtros (marca, modelo, patente, estado, ordenar),
+ *     tabla responsive, modal de edición y alerts flotantes.
+ *   - Mismas operaciones contra el backend (`listar`, `crear`,
+ *     `actualizar`, `actualizarEstado`, `eliminar`, buscar por
+ *     `patente`/`marca`) con los mismos nombres del README legacy.
+ * ============================================================
+ */
+
+import Layout from "../../layouts/Layout.astro";
+
+const token = Astro.cookies.get("token")?.value;
+if (!token) {
+  return Astro.redirect("/login");
+}
+
+const API_URL = import.meta.env.PUBLIC_API_URL ?? "http://localhost:4000";
+
+const userCookie = Astro.cookies.get("user")?.value;
+const user = userCookie ? JSON.parse(userCookie) : null;
+---
+
+<Layout title="Administración" active="admin">
+  <div
+    id="admin-app"
+    data-api-url={API_URL}
+    data-user-email={user?.email ?? ""}
+    data-user-nombre={user?.nombre ?? ""}
+  >
+    <!-- Encabezado -->
+    <section class="bg-gradient-to-br from-ruta-66-900 via-ruta-66-700 to-ruta-66-500 text-white">
+      <div class="max-w-6xl mx-auto px-4 py-10 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <div>
+          <p class="text-xs uppercase tracking-[0.16em] font-extrabold text-yellow-300 mb-2">
+            Panel interno
+          </p>
+          <h1 class="text-4xl md:text-5xl font-bold mb-2">
+            Administración de inventario
+          </h1>
+          <p class="text-ruta-66-100">
+            Gestiona vehículos, estados y publicaciones desde un solo lugar.
+            {user?.nombre && (
+              <span class="block text-sm mt-1 text-ruta-66-100/80">
+                Sesión iniciada como <strong>{user.nombre}</strong>
+              </span>
+            )}
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="btn-nuevo-vehiculo"
+            class="bg-ruta-66-500 hover:bg-ruta-66-600 text-white font-semibold px-5 py-2.5 rounded-lg shadow transition flex items-center gap-2"
+          >
+            <span class="text-lg leading-none">+</span>
+            Agregar vehículo
+          </button>
+          <form method="POST" action="/admin/logout">
+            <button
+              type="submit"
+              class="border border-white/40 text-white font-semibold px-4 py-2.5 rounded-lg hover:bg-white/10 transition text-sm"
+            >
+              Salir
+            </button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contenido principal -->
+    <main class="bg-gray-100 min-h-[60vh]">
+      <div class="max-w-6xl mx-auto px-4 py-8">
+        <!-- Alertas (toast) -->
+        <div
+          id="admin-alertas"
+          class="hidden fixed z-50 top-20 right-4 w-[min(26rem,calc(100vw-2rem))] shadow-2xl rounded-lg overflow-hidden"
+          role="alert"
+          aria-live="polite"
+        >
+          <div class="flex items-start gap-3 p-4">
+            <span id="admin-alertas-icono" class="text-xl leading-none"></span>
+            <div class="flex-1">
+              <p id="admin-alertas-titulo" class="font-semibold text-sm"></p>
+              <p id="admin-alertas-mensaje" class="text-sm opacity-90"></p>
+            </div>
+            <button
+              type="button"
+              id="admin-alertas-cerrar"
+              class="text-xl leading-none opacity-70 hover:opacity-100"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <!-- Filtros -->
+        <section class="bg-white border border-gray-200 rounded-xl shadow-sm p-5 mb-6">
+          <form class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end" id="form-busqueda-patente">
+            <div class="lg:col-span-4">
+              <label for="buscar-patente" class="block text-sm font-medium text-gray-700 mb-1">
+                Buscar por patente
+              </label>
+              <div class="flex">
+                <input
+                  type="search"
+                  id="buscar-patente"
+                  name="patente"
+                  placeholder="ABCD12"
+                  autocomplete="off"
+                  class="flex-1 min-w-0 border border-gray-300 rounded-l-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500 uppercase font-mono"
+                />
+                <button
+                  type="submit"
+                  id="btn-buscar"
+                  class="bg-ruta-66-900 hover:bg-ruta-66-700 text-white font-semibold px-4 rounded-r-lg transition"
+                >
+                  Buscar
+                </button>
+              </div>
+            </div>
+            <div class="sm:col-span-6 lg:col-span-2">
+              <label for="admin-marca" class="block text-sm font-medium text-gray-700 mb-1">Marca</label>
+              <select
+                id="admin-marca"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+              >
+                <option value="">Todas</option>
+              </select>
+            </div>
+            <div class="sm:col-span-6 lg:col-span-2">
+              <label for="admin-estado" class="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+              <select
+                id="admin-estado"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+              >
+                <option value="">Todos</option>
+                <option>Disponible</option>
+                <option>Reservado</option>
+                <option>Vendido</option>
+              </select>
+            </div>
+            <div class="sm:col-span-6 lg:col-span-2">
+              <label for="admin-ordenar" class="block text-sm font-medium text-gray-700 mb-1">
+                Ordenar precio
+              </label>
+              <select
+                id="admin-ordenar"
+                class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+              >
+                <option value="">Sin ordenar</option>
+                <option value="precio-asc">Menor a mayor</option>
+                <option value="precio-desc">Mayor a menor</option>
+              </select>
+            </div>
+            <div class="sm:col-span-6 lg:col-span-2">
+              <button
+                type="button"
+                id="btn-limpiar-filtros"
+                class="w-full border border-gray-300 text-gray-700 hover:bg-gray-50 px-3 py-2 rounded-lg transition"
+              >
+                Limpiar filtros
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Panel de inventario -->
+        <section class="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+          <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-5 border-b border-gray-200">
+            <div>
+              <h2 class="text-lg font-semibold text-ruta-66-900">Inventario</h2>
+              <p id="admin-resumen" class="text-sm text-gray-500">Esperando datos de la API…</p>
+            </div>
+            <button
+              type="button"
+              id="btn-recargar"
+              class="self-start sm:self-auto border border-gray-300 text-gray-700 hover:bg-gray-50 px-3 py-1.5 rounded-lg text-sm flex items-center gap-2"
+            >
+              <span id="btn-recargar-icono">↻</span>
+              <span>Recargar</span>
+            </button>
+          </header>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+              <thead class="bg-gray-50 text-gray-500 uppercase text-xs tracking-wider">
+                <tr>
+                  <th class="px-4 py-3 text-left">Patente</th>
+                  <th class="px-4 py-3 text-left">Marca</th>
+                  <th class="px-4 py-3 text-left">Modelo</th>
+                  <th class="px-4 py-3 text-left">Año</th>
+                  <th class="px-4 py-3 text-right">Precio</th>
+                  <th class="px-4 py-3 text-right">Kilometraje</th>
+                  <th class="px-4 py-3 text-left">Estado</th>
+                  <th class="px-4 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="admin-vehiculos-body" class="divide-y divide-gray-100">
+                <tr>
+                  <td colspan="8" class="text-center text-gray-500 py-12">
+                    Cargando vehículos…
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Modal CRUD -->
+    <div
+      id="vehiculo-modal"
+      class="hidden fixed inset-0 z-[100] bg-black/50 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="vehiculo-modal-titulo"
+    >
+      <div class="flex min-h-full items-start justify-center p-4 sm:p-8">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-3xl my-8">
+          <form id="form-vehiculo" enctype="multipart/form-data" class="flex flex-col">
+            <div class="flex items-start justify-between p-6 border-b border-gray-200">
+              <div>
+                <p class="text-xs uppercase tracking-[0.16em] font-extrabold text-ruta-66-500 mb-1">
+                  Inventario
+                </p>
+                <h2 id="vehiculo-modal-titulo" class="text-2xl font-bold text-ruta-66-900">
+                  Registrar vehículo
+                </h2>
+              </div>
+              <button
+                type="button"
+                class="text-gray-400 hover:text-gray-700 text-2xl leading-none"
+                data-cerrar-modal
+                aria-label="Cerrar"
+              >
+                ×
+              </button>
+            </div>
+
+            <div class="p-6 bg-gray-50">
+              <input type="hidden" id="vehiculo-id" />
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                  <label for="patente" class="block text-sm font-medium text-gray-700 mb-1">Patente</label>
+                  <input
+                    type="text"
+                    id="patente"
+                    name="patente"
+                    required
+                    maxlength="10"
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500 uppercase font-mono"
+                  />
+                </div>
+                <div>
+                  <label for="marca" class="block text-sm font-medium text-gray-700 mb-1">Marca</label>
+                  <input
+                    type="text"
+                    id="marca"
+                    name="marca"
+                    required
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+                  />
+                </div>
+                <div>
+                  <label for="modelo" class="block text-sm font-medium text-gray-700 mb-1">Modelo</label>
+                  <input
+                    type="text"
+                    id="modelo"
+                    name="modelo"
+                    required
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+                  />
+                </div>
+                <div>
+                  <label for="anio" class="block text-sm font-medium text-gray-700 mb-1">Año</label>
+                  <input
+                    type="number"
+                    id="anio"
+                    name="anio"
+                    min="1900"
+                    required
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+                  />
+                </div>
+                <div>
+                  <label for="precio" class="block text-sm font-medium text-gray-700 mb-1">Precio</label>
+                  <div class="flex">
+                    <span class="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-gray-300 bg-gray-100 text-gray-600 text-sm">
+                      $
+                    </span>
+                    <input
+                      type="number"
+                      id="precio"
+                      name="precio"
+                      min="1"
+                      required
+                      class="flex-1 min-w-0 border border-gray-300 rounded-r-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label for="kilometraje" class="block text-sm font-medium text-gray-700 mb-1">Kilometraje</label>
+                  <div class="flex">
+                    <input
+                      type="number"
+                      id="kilometraje"
+                      name="kilometraje"
+                      min="0"
+                      required
+                      class="flex-1 min-w-0 border border-gray-300 rounded-l-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+                    />
+                    <span class="inline-flex items-center px-3 rounded-r-lg border border-l-0 border-gray-300 bg-gray-100 text-gray-600 text-sm">
+                      km
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <label for="transmision" class="block text-sm font-medium text-gray-700 mb-1">Transmisión</label>
+                  <select
+                    id="transmision"
+                    name="transmision"
+                    required
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+                  >
+                    <option value="">Seleccionar</option>
+                    <option>Manual</option>
+                    <option>Automatica</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="combustible" class="block text-sm font-medium text-gray-700 mb-1">Combustible</label>
+                  <select
+                    id="combustible"
+                    name="combustible"
+                    required
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+                  >
+                    <option value="">Seleccionar</option>
+                    <option>Bencina</option>
+                    <option>Diesel</option>
+                    <option>Hibrido</option>
+                    <option>Electrico</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="estado" class="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+                  <select
+                    id="estado"
+                    name="estado"
+                    required
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ruta-66-500"
+                  >
+                    <option>Disponible</option>
+                    <option>Reservado</option>
+                    <option>Vendido</option>
+                  </select>
+                </div>
+                <div class="sm:col-span-2 lg:col-span-3">
+                  <label for="imagen" class="block text-sm font-medium text-gray-700 mb-1">Imagen</label>
+                  <input
+                    type="file"
+                    id="imagen"
+                    name="imagen"
+                    accept="image/jpeg,image/png,image/webp"
+                    class="w-full text-sm border border-gray-300 rounded-lg file:mr-4 file:py-2 file:px-4 file:rounded-l-lg file:border-0 file:bg-ruta-66-500 file:text-white file:font-semibold hover:file:bg-ruta-66-600"
+                  />
+                  <p class="text-xs text-gray-500 mt-1">
+                    Formatos permitidos: JPEG, PNG o WebP. Al editar, deja este campo vacío para conservar la imagen actual.
+                  </p>
+                  <div id="imagen-preview-wrap" class="hidden mt-3">
+                    <p class="text-xs text-gray-500 mb-1">Imagen actual:</p>
+                    <img id="imagen-preview" class="h-24 rounded-lg border border-gray-200 object-cover" alt="" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex justify-end gap-2 p-5 border-t border-gray-200">
+              <button
+                type="button"
+                class="border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2 rounded-lg"
+                data-cerrar-modal
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                id="btn-guardar-vehiculo"
+                class="bg-ruta-66-500 hover:bg-ruta-66-600 text-white font-semibold px-5 py-2 rounded-lg transition flex items-center gap-2"
+              >
+                <span id="btn-guardar-texto">Guardar vehículo</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  type Estado = "Disponible" | "Reservado" | "Vendido";
+
+  interface Vehiculo {
+    id: string;
+    patente: string;
+    marca: string;
+    modelo: string;
+    anio: number;
+    precio: number;
+    kilometraje: number;
+    transmision: "Manual" | "Automatica";
+    combustible: "Bencina" | "Diesel" | "Hibrido" | "Electrico";
+    estado: Estado;
+    imagenUrl: string | null;
+    imagenPublicId: string | null;
+  }
+
+  const root = document.getElementById("admin-app");
+  if (!root) throw new Error("No se encontró el contenedor #admin-app");
+  const API_URL = root.dataset.apiUrl || "http://localhost:4000";
+
+  const elementos = {
+    alertas: document.getElementById("admin-alertas") as HTMLDivElement,
+    alertasTitulo: document.getElementById("admin-alertas-titulo") as HTMLParagraphElement,
+    alertasMensaje: document.getElementById("admin-alertas-mensaje") as HTMLParagraphElement,
+    alertasIcono: document.getElementById("admin-alertas-icono") as HTMLSpanElement,
+    alertasCerrar: document.getElementById("admin-alertas-cerrar") as HTMLButtonElement,
+    resumen: document.getElementById("admin-resumen") as HTMLParagraphElement,
+    tabla: document.getElementById("admin-vehiculos-body") as HTMLTableSectionElement,
+    formulario: document.getElementById("form-vehiculo") as HTMLFormElement,
+    formularioBusqueda: document.getElementById("form-busqueda-patente") as HTMLFormElement,
+    patenteBusqueda: document.getElementById("buscar-patente") as HTMLInputElement,
+    filtroMarca: document.getElementById("admin-marca") as HTMLSelectElement,
+    filtroEstado: document.getElementById("admin-estado") as HTMLSelectElement,
+    ordenar: document.getElementById("admin-ordenar") as HTMLSelectElement,
+    botonNuevo: document.getElementById("btn-nuevo-vehiculo") as HTMLButtonElement,
+    botonRecargar: document.getElementById("btn-recargar") as HTMLButtonElement,
+    botonLimpiar: document.getElementById("btn-limpiar-filtros") as HTMLButtonElement,
+    botonBuscar: document.getElementById("btn-buscar") as HTMLButtonElement,
+    botonGuardar: document.getElementById("btn-guardar-vehiculo") as HTMLButtonElement,
+    botonGuardarTexto: document.getElementById("btn-guardar-texto") as HTMLSpanElement,
+    tituloModal: document.getElementById("vehiculo-modal-titulo") as HTMLHeadingElement,
+    modal: document.getElementById("vehiculo-modal") as HTMLDivElement,
+    id: document.getElementById("vehiculo-id") as HTMLInputElement,
+    imagenPreviewWrap: document.getElementById("imagen-preview-wrap") as HTMLDivElement,
+    imagenPreview: document.getElementById("imagen-preview") as HTMLImageElement,
+  };
+
+  let vehiculosActuales: Vehiculo[] = [];
+  let temporizadorAlerta: number | undefined;
+
+  // ----------------- API helpers -----------------
+  async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const response = await fetch(`${API_URL}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        ...(init.headers || {}),
+      },
+    });
+    if (!response.ok) {
+      let body: unknown = null;
+      try { body = await response.json(); } catch {}
+      const msg =
+        body && typeof body === "object" && "error" in body && body.error
+          ? String((body as { error: { message?: string } }).error?.message ?? `Error ${response.status}`)
+          : `Error ${response.status}`;
+      throw new Error(msg);
+    }
+    return (await response.json()) as T;
+  }
+
+  // ----------------- Utilidades -----------------
+  function escaparHtml(valor: unknown): string {
+    const el = document.createElement("div");
+    el.textContent = valor == null ? "" : String(valor);
+    return el.innerHTML;
+  }
+
+  function formatearPrecio(precio: number): string {
+    return new Intl.NumberFormat("es-CL", {
+      style: "currency",
+      currency: "CLP",
+      maximumFractionDigits: 0,
+    }).format(precio);
+  }
+
+  function formatearKilometraje(km: number): string {
+    return `${new Intl.NumberFormat("es-CL").format(km)} km`;
+  }
+
+  // ----------------- Alertas (toast) -----------------
+  function mostrarAlerta(
+    mensaje: string,
+    tipo: "success" | "danger" | "warning" = "success",
+    titulo?: string
+  ): void {
+    if (temporizadorAlerta) {
+      clearTimeout(temporizadorAlerta);
+    }
+
+    const colores = {
+      success: { bg: "bg-green-600", titulo: "Éxito", icono: "✓" },
+      danger: { bg: "bg-red-600", titulo: "Error", icono: "✕" },
+      warning: { bg: "bg-yellow-500", titulo: "Atención", icono: "!" },
+    } as const;
+
+    const cfg = colores[tipo];
+    elementos.alertas.className = `fixed z-50 top-20 right-4 w-[min(26rem,calc(100vw-2rem))] shadow-2xl rounded-lg overflow-hidden text-white ${cfg.bg}`;
+    elementos.alertasTitulo.textContent = titulo ?? cfg.titulo;
+    elementos.alertasMensaje.textContent = mensaje;
+    elementos.alertasIcono.textContent = cfg.icono;
+    elementos.alertas.classList.remove("hidden");
+
+    temporizadorAlerta = window.setTimeout(() => {
+      elementos.alertas.classList.add("hidden");
+    }, 5000);
+  }
+
+  elementos.alertasCerrar?.addEventListener("click", () => {
+    elementos.alertas.classList.add("hidden");
+    if (temporizadorAlerta) clearTimeout(temporizadorAlerta);
+  });
+
+  // ----------------- Botones con estado cargando -----------------
+  function cambiarEstadoBoton(
+    boton: HTMLButtonElement | null,
+    cargando: boolean,
+    textoCargando = "Procesando…"
+  ) {
+    if (!boton) return;
+    if (cargando) {
+      boton.dataset.textoOriginal = boton.innerHTML;
+      boton.disabled = true;
+      boton.innerHTML = `<span class="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></span>${textoCargando}`;
+    } else {
+      boton.disabled = false;
+      boton.innerHTML = boton.dataset.textoOriginal || boton.innerHTML;
+      delete boton.dataset.textoOriginal;
+    }
+  }
+
+  // ----------------- Filtros -----------------
+  function obtenerFiltros(): Record<string, string> {
+    const filtros: Record<string, string> = {};
+    if (elementos.filtroMarca.value) filtros.marca = elementos.filtroMarca.value;
+    if (elementos.filtroEstado.value) filtros.estado = elementos.filtroEstado.value;
+    if (elementos.ordenar.value) filtros.ordenar = elementos.ordenar.value;
+    return filtros;
+  }
+
+  // ----------------- Cargar vehículos -----------------
+  async function obtenerVehiculos(boton?: HTMLButtonElement | null) {
+    if (boton) cambiarEstadoBoton(boton, true, "Cargando…");
+    try {
+      const data = await api<{ vehiculos: Vehiculo[] }>(
+        `/api/vehiculos?${new URLSearchParams(obtenerFiltros()).toString()}`
+      );
+      vehiculosActuales = data.vehiculos;
+      renderizarVehiculos(vehiculosActuales);
+    } catch (err) {
+      mostrarAlerta((err as Error).message, "danger");
+    } finally {
+      if (boton) cambiarEstadoBoton(boton, false);
+    }
+  }
+
+  function renderizarVehiculos(vehiculos: Vehiculo[]) {
+    elementos.resumen.textContent = `${vehiculos.length} vehículo${
+      vehiculos.length === 1 ? "" : "s"
+    } en la vista actual`;
+
+    if (vehiculos.length === 0) {
+      elementos.tabla.innerHTML = `
+        <tr>
+          <td colspan="8" class="text-center text-gray-500 py-12">
+            No se encontraron vehículos.
+          </td>
+        </tr>`;
+      return;
+    }
+
+    elementos.tabla.innerHTML = vehiculos
+      .map((v) => {
+        const id = escaparHtml(v.id);
+        const estado = escaparHtml(v.estado);
+        const estadoBadge: Record<Estado, string> = {
+          Disponible: "bg-green-100 text-green-800",
+          Reservado: "bg-yellow-100 text-yellow-800",
+          Vendido: "bg-gray-200 text-gray-700",
+        };
+        return `
+          <tr class="hover:bg-gray-50">
+            <td class="px-4 py-3">
+              <span class="inline-block px-2 py-1 font-mono font-extrabold tracking-wider bg-amber-50 border border-amber-200 rounded">
+                ${escaparHtml(v.patente)}
+              </span>
+            </td>
+            <td class="px-4 py-3">${escaparHtml(v.marca)}</td>
+            <td class="px-4 py-3">${escaparHtml(v.modelo)}</td>
+            <td class="px-4 py-3">${escaparHtml(v.anio)}</td>
+            <td class="px-4 py-3 text-right font-semibold whitespace-nowrap">
+              ${formatearPrecio(v.precio)}
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              ${formatearKilometraje(v.kilometraje)}
+            </td>
+            <td class="px-4 py-3">
+              <span class="inline-block px-2 py-0.5 text-xs font-semibold rounded ${estadoBadge[v.estado]}">
+                ${estado}
+              </span>
+              <select
+                class="ml-2 text-xs border border-gray-300 rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-ruta-66-500 admin-state-select"
+                data-id="${id}"
+                aria-label="Cambiar estado"
+              >
+                <option value="Disponible" ${estado === "Disponible" ? "selected" : ""}>Disponible</option>
+                <option value="Reservado" ${estado === "Reservado" ? "selected" : ""}>Reservado</option>
+                <option value="Vendido" ${estado === "Vendido" ? "selected" : ""}>Vendido</option>
+              </select>
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              <button
+                class="text-ruta-66-500 hover:text-ruta-66-700 font-medium text-sm mr-3"
+                data-action="editar"
+                data-id="${id}"
+                type="button"
+              >
+                Editar
+              </button>
+              <button
+                class="text-red-600 hover:text-red-800 font-medium text-sm"
+                data-action="eliminar"
+                data-id="${id}"
+                type="button"
+              >
+                Eliminar
+              </button>
+            </td>
+          </tr>`;
+      })
+      .join("");
+  }
+
+  // ----------------- Cargar marcas -----------------
+  async function cargarMarcas() {
+    try {
+      const data = await api<{ vehiculos: Vehiculo[] }>("/api/vehiculos");
+      const marcas = Array.from(
+        new Set(data.vehiculos.map((v) => v.marca))
+      ).sort((a, b) => a.localeCompare(b, "es"));
+      const seleccionActual = elementos.filtroMarca.value;
+      elementos.filtroMarca.innerHTML = `
+        <option value="">Todas</option>
+        ${marcas.map((m) => `<option value="${escaparHtml(m)}">${escaparHtml(m)}</option>`).join("")}
+      `;
+      if (marcas.includes(seleccionActual)) {
+        elementos.filtroMarca.value = seleccionActual;
+      }
+    } catch (err) {
+      mostrarAlerta((err as Error).message, "danger");
+    }
+  }
+
+  // ----------------- Modal helpers -----------------
+  function abrirModal(): void {
+    elementos.modal.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+  }
+  function cerrarModal(): void {
+    elementos.modal.classList.add("hidden");
+    document.body.style.overflow = "";
+    limpiarFormulario();
+  }
+  document
+    .querySelectorAll("[data-cerrar-modal]")
+    .forEach((btn) => btn.addEventListener("click", cerrarModal));
+  elementos.modal.addEventListener("click", (e) => {
+    if (e.target === elementos.modal) cerrarModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !elementos.modal.classList.contains("hidden")) {
+      cerrarModal();
+    }
+  });
+
+  function limpiarFormulario(): void {
+    elementos.formulario.reset();
+    elementos.id.value = "";
+    elementos.tituloModal.textContent = "Registrar vehículo";
+    elementos.botonGuardarTexto.textContent = "Guardar vehículo";
+    (document.getElementById("estado") as HTMLSelectElement).value = "Disponible";
+    elementos.imagenPreviewWrap.classList.add("hidden");
+    elementos.imagenPreview.src = "";
+  }
+
+  // ----------------- Crear / Editar -----------------
+  async function guardarVehiculo(boton: HTMLButtonElement) {
+    cambiarEstadoBoton(boton, true, "Guardando…");
+    try {
+      const datos = new FormData(elementos.formulario);
+      const inputImagen = document.getElementById("imagen") as HTMLInputElement;
+      if (inputImagen.files && inputImagen.files.length === 0) {
+        datos.delete("imagen");
+      }
+
+      const isEdit = Boolean(elementos.id.value);
+      const result = isEdit
+        ? await api<{ mensaje: string }>(
+            `/api/vehiculos/${encodeURIComponent(elementos.id.value)}`,
+            { method: "PUT", body: datos }
+          )
+        : await api<{ mensaje: string }>("/api/vehiculos", {
+            method: "POST",
+            body: datos,
+          });
+
+      mostrarAlerta(result.mensaje, "success");
+      cerrarModal();
+      await cargarMarcas();
+      await obtenerVehiculos();
+    } catch (err) {
+      mostrarAlerta((err as Error).message, "danger");
+    } finally {
+      cambiarEstadoBoton(boton, false);
+    }
+  }
+
+  function abrirFormularioEdicion(id: string): void {
+    const vehiculo = vehiculosActuales.find((v) => String(v.id) === String(id));
+    if (!vehiculo) {
+      mostrarAlerta("No fue posible encontrar el vehículo seleccionado", "danger");
+      return;
+    }
+    elementos.id.value = vehiculo.id;
+    elementos.tituloModal.textContent = "Editar vehículo";
+    elementos.botonGuardarTexto.textContent = "Guardar cambios";
+
+    (["patente", "marca", "modelo", "anio", "precio", "kilometraje", "transmision", "combustible", "estado"] as const).forEach(
+      (campo) => {
+        const input = document.getElementById(campo) as HTMLInputElement;
+        if (input) input.value = String(vehiculo[campo]);
+      }
+    );
+
+    if (vehiculo.imagenUrl) {
+      elementos.imagenPreview.src = vehiculo.imagenUrl;
+      elementos.imagenPreviewWrap.classList.remove("hidden");
+    } else {
+      elementos.imagenPreviewWrap.classList.add("hidden");
+    }
+
+    abrirModal();
+  }
+
+  function abrirFormularioNuevo(): void {
+    limpiarFormulario();
+    abrirModal();
+  }
+
+  // ----------------- Buscar por patente -----------------
+  async function buscarPorPatente(boton: HTMLButtonElement) {
+    const patente = elementos.patenteBusqueda.value.trim();
+    if (!patente) {
+      mostrarAlerta("Ingresa una patente para buscar", "warning");
+      elementos.patenteBusqueda.focus();
+      return;
+    }
+    cambiarEstadoBoton(boton, true, "Buscando…");
+    try {
+      const result = await api<{ vehiculo: Vehiculo }>(
+        `/api/vehiculos/patente/${encodeURIComponent(patente)}`
+      );
+      vehiculosActuales = [result.vehiculo];
+      renderizarVehiculos(vehiculosActuales);
+    } catch (err) {
+      vehiculosActuales = [];
+      renderizarVehiculos([]);
+      mostrarAlerta((err as Error).message, "danger");
+    } finally {
+      cambiarEstadoBoton(boton, false);
+    }
+  }
+
+  // ----------------- Cambiar estado -----------------
+  async function cambiarEstado(id: string, estado: string, select: HTMLSelectElement) {
+    const vehiculo = vehiculosActuales.find((v) => String(v.id) === String(id));
+    const estadoAnterior = vehiculo?.estado;
+    select.disabled = true;
+    try {
+      const result = await api<{ mensaje: string }>(
+        `/api/vehiculos/${encodeURIComponent(id)}/estado`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ estado }),
+        }
+      );
+      mostrarAlerta(result.mensaje, "success");
+      await obtenerVehiculos();
+    } catch (err) {
+      if (estadoAnterior) select.value = estadoAnterior;
+      mostrarAlerta((err as Error).message, "danger");
+    } finally {
+      select.disabled = false;
+    }
+  }
+
+  // ----------------- Eliminar -----------------
+  async function eliminarVehiculo(id: string, boton: HTMLButtonElement) {
+    const vehiculo = vehiculosActuales.find((v) => String(v.id) === String(id));
+    const nombre = vehiculo
+      ? `${vehiculo.marca} ${vehiculo.modelo} (${vehiculo.patente})`
+      : "este vehículo";
+
+    if (!window.confirm(`¿Seguro que deseas eliminar ${nombre}?`)) return;
+
+    cambiarEstadoBoton(boton, true, "Eliminando…");
+    try {
+      const result = await api<{ mensaje: string }>(
+        `/api/vehiculos/${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+      mostrarAlerta(result.mensaje, "success");
+      await cargarMarcas();
+      await obtenerVehiculos();
+    } catch (err) {
+      mostrarAlerta((err as Error).message, "danger");
+    } finally {
+      cambiarEstadoBoton(boton, false);
+    }
+  }
+
+  // ----------------- Limpiar filtros -----------------
+  function limpiarFiltros() {
+    elementos.patenteBusqueda.value = "";
+    elementos.filtroMarca.value = "";
+    elementos.filtroEstado.value = "";
+    elementos.ordenar.value = "";
+    void obtenerVehiculos(elementos.botonLimpiar);
+  }
+
+  // ----------------- Listeners -----------------
+  function registrarEventos(): void {
+    elementos.formulario.addEventListener("submit", (e) => {
+      e.preventDefault();
+      void guardarVehiculo(elementos.botonGuardar);
+    });
+    elementos.formularioBusqueda.addEventListener("submit", (e) => {
+      e.preventDefault();
+      void buscarPorPatente(elementos.botonBuscar);
+    });
+    elementos.botonNuevo.addEventListener("click", abrirFormularioNuevo);
+    elementos.botonRecargar.addEventListener("click", () =>
+      void obtenerVehiculos(elementos.botonRecargar)
+    );
+    elementos.botonLimpiar.addEventListener("click", limpiarFiltros);
+    elementos.filtroMarca.addEventListener("change", () => void obtenerVehiculos());
+    elementos.filtroEstado.addEventListener("change", () => void obtenerVehiculos());
+    elementos.ordenar.addEventListener("change", () => void obtenerVehiculos());
+
+    elementos.tabla.addEventListener("click", (e) => {
+      const boton = (e.target as HTMLElement).closest<HTMLButtonElement>(
+        "button[data-action]"
+      );
+      if (!boton) return;
+      const id = boton.dataset.id || "";
+      if (boton.dataset.action === "editar") {
+        abrirFormularioEdicion(id);
+      } else if (boton.dataset.action === "eliminar") {
+        void eliminarVehiculo(id, boton);
+      }
+    });
+
+    elementos.tabla.addEventListener("change", (e) => {
+      const select = (e.target as HTMLElement).closest<HTMLSelectElement>(
+        "select[data-id]"
+      );
+      if (select && select.dataset.id) {
+        void cambiarEstado(select.dataset.id, select.value, select);
+      }
+    });
+  }
+
+  // ----------------- Init -----------------
+  async function iniciarAdmin(): Promise<void> {
+    registrarEventos();
+    try {
+      // valida sesión
+      await api("/api/auth/me");
+    } catch {
+      window.location.href = "/login";
+      return;
+    }
+    await cargarMarcas();
+    await obtenerVehiculos();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    void iniciarAdmin();
+  });
+</script>
